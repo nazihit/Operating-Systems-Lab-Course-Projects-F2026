@@ -385,10 +385,74 @@ copyout(pde_t *pgdir, uint va, void *p, uint len)
   return 0;
 }
 
-//PAGEBREAK!
-// Blank page.
-//PAGEBREAK!
-// Blank page.
-//PAGEBREAK!
-// Blank page.
+int
+protectuvm(pde_t *pgdir, uint sz, uint addr, int len, int writable)
+{
+  uint a, end, last;
+  pte_t *pte;
 
+  if(len <= 0 || addr % PGSIZE)
+    return -1;
+
+  if((uint)len > 0xFFFFFFFFU - addr)
+    return -1;
+
+  end = addr + (uint)len;
+
+  if(end > sz)
+    return -1;
+
+  last = PGROUNDUP(end);
+
+  for(a = addr; a < last; a += PGSIZE){
+    pte = walkpgdir(pgdir, (char*)a, 0);
+    if(pte == 0 || !(*pte & PTE_P) || !(*pte & PTE_U))
+      return -1;
+  }
+
+  for(a = addr; a < last; a += PGSIZE){
+    pte = walkpgdir(pgdir, (char*)a, 0);
+    if(writable)
+      *pte |= PTE_W;
+    else
+      *pte &= ~PTE_W;
+  }
+
+  return 0;
+}
+
+int
+checkwritableuvm(pde_t *pgdir, uint sz, uint addr, int len)
+{
+  uint a, end, last;
+  pte_t *pte;
+
+  if(len < 0)
+    return -1;
+
+  if(addr > sz)
+    return -1;
+
+  if(len == 0)
+    return 0;
+
+  if((uint)len > 0xFFFFFFFFU - addr)
+    return -1;
+
+  end = addr + (uint)len;
+
+  if(end > sz)
+    return -1;
+
+  a = PGROUNDDOWN(addr);
+  last = PGROUNDUP(end);
+
+  for(; a < last; a += PGSIZE){
+    pte = walkpgdir(pgdir, (char*)a, 0);
+    if(pte == 0 || !(*pte & PTE_P) ||
+       !(*pte & PTE_U) || !(*pte & PTE_W))
+      return -1;
+  }
+
+  return 0;
+}

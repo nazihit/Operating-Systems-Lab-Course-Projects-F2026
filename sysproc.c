@@ -6,6 +6,7 @@
 #include "memlayout.h"
 #include "mmu.h"
 #include "proc.h"
+#include "fcntl.h"
 
 int
 sys_fork(void)
@@ -88,4 +89,56 @@ sys_uptime(void)
   xticks = ticks;
   release(&tickslock);
   return xticks;
+}
+
+int
+sys_simple_arithmetic_syscall(void)
+{
+  struct proc *p = myproc();
+  int a = p->tf->ebx;
+  int b = p->tf->ecx;
+  int result = (a + b) * (a - b);
+
+  cprintf("Calc: (%d+%d)*(%d-%d) = %d\n", a, b, a, b, result);
+  return result;
+}
+
+int
+sys_get_ancestors(void)
+{
+  int pid;
+
+  if(argint(0, &pid) < 0)
+    return -1;
+  return get_ancestors(pid);
+}
+
+int
+sys_mprotect(void)
+{
+  int addr, len, prot;
+  struct proc *p = myproc();
+
+  if(argint(0, &addr) < 0 || argint(1, &len) < 0 || argint(2, &prot) < 0)
+    return -1;
+
+  if(prot != PROT_READ && prot != (PROT_READ | PROT_WRITE))
+    return -1;
+
+  if(protectuvm(p->pgdir, p->sz, (uint)addr, len, prot & PROT_WRITE) < 0)
+    return -1;
+
+  switchuvm(p);
+  return 0;
+}
+
+int
+sys_waitpid(void)
+{
+  int pid;
+
+  if(argint(0, &pid) < 0)
+    return -1;
+
+  return waitpid(pid);
 }

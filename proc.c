@@ -267,48 +267,66 @@ exit(void)
   panic("zombie exit");
 }
 
-// Wait for a child process to exit and return its pid.
-// Return -1 if this process has no children.
 int
-wait(void)
+waitpid(int pid)
 {
   struct proc *p;
-  int havekids, pid;
+  int havekids, childpid;
   struct proc *curproc = myproc();
-  
+
+  if(pid == 0 || pid < -1)
+    return -1;
+
   acquire(&ptable.lock);
+
   for(;;){
-    // Scan through table looking for exited children.
+    if(curproc->killed){
+      release(&ptable.lock);
+      return -1;
+    }
+
     havekids = 0;
+
     for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
       if(p->parent != curproc)
         continue;
+
+      if(pid != -1 && p->pid != pid)
+        continue;
+
       havekids = 1;
+
       if(p->state == ZOMBIE){
-        // Found one.
-        pid = p->pid;
+        childpid = p->pid;
+
         kfree(p->kstack);
         p->kstack = 0;
         freevm(p->pgdir);
+
         p->pid = 0;
         p->parent = 0;
         p->name[0] = 0;
         p->killed = 0;
         p->state = UNUSED;
+
         release(&ptable.lock);
-        return pid;
+        return childpid;
       }
     }
 
-    // No point waiting if we don't have any children.
-    if(!havekids || curproc->killed){
+    if(!havekids){
       release(&ptable.lock);
       return -1;
     }
 
-    // Wait for children to exit.  (See wakeup1 call in proc_exit.)
-    sleep(curproc, &ptable.lock);  //DOC: wait-sleep
+    sleep(curproc, &ptable.lock);
   }
+}
+
+int
+wait(void)
+{
+  return waitpid(-1);
 }
 
 //PAGEBREAK: 42
@@ -531,4 +549,57 @@ procdump(void)
     }
     cprintf("\n");
   }
+}
+
+int
+get_ancestors(int pid)
+{
+  struct proc *p, *found;
+  int chain[NPROC + 1];
+  int n = 0, cur = pid, i;
+
+  acquire(&ptable.lock);
+  while(1){
+    found = 0;
+    for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+      if(p->pid == cur && p->state != UNUSED){
+        found = p;
+        break;
+      }
+    }
+    if(found == 0 || n > NPROC){
+      release(&ptable.lock);
+      return -1;
+    }
+    chain[n++] = cur;
+    if(cur == 1)
+      break;
+    if(found->parent == 0){
+      release(&ptable.lock);
+      return -1;
+    }
+    cur = found->parent->pid;
+  }
+  release(&ptable.lock);
+
+  if(n == 1){
+    cprintf("PID 1 (init) has no ancestors\n");
+    return 0;
+  }
+  for(i = 0; i < n; i++){
+    if(i > 0)
+      cprintf(" -> ");
+    if(chain[i] == 1)
+      cprintf("Init 1");
+    else if(i == 0)
+      cprintf("PID %d", chain[i]);
+    else if(i == 1)
+      cprintf("Parent %d", chain[i]);
+    else if(i == 2)
+      cprintf("Grandparent %d", chain[i]);
+    else
+      cprintf("Ancestor %d", chain[i]);
+  }
+  cprintf("\n");
+  return 0;
 }

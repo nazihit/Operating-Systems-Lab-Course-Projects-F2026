@@ -15,6 +15,7 @@
 #include "sleeplock.h"
 #include "file.h"
 #include "fcntl.h"
+#define MAXTARGET 128
 
 // Fetch the nth word-sized system call argument as a file descriptor
 // and return both the descriptor and the corresponding struct file.
@@ -72,9 +73,15 @@ sys_read(void)
   struct file *f;
   int n;
   char *p;
+  struct proc *curproc = myproc();
 
-  if(argfd(0, 0, &f) < 0 || argint(2, &n) < 0 || argptr(1, &p, n) < 0)
+  if(argfd(0, 0, &f) < 0 || argint(2, &n) < 0 ||
+     argptr(1, &p, n) < 0)
     return -1;
+
+  if(checkwritableuvm(curproc->pgdir, curproc->sz, (uint)p, n) < 0)
+    return -1;
+
   return fileread(f, p, n);
 }
 
@@ -84,7 +91,6 @@ sys_write(void)
   struct file *f;
   int n;
   char *p;
-
   if(argfd(0, 0, &f) < 0 || argint(2, &n) < 0 || argptr(1, &p, n) < 0)
     return -1;
   return filewrite(f, p, n);
@@ -283,14 +289,47 @@ create(char *path, short type, short major, short minor)
 }
 
 int
+sys_symlink(void)
+{
+  char *target, *path;
+  struct inode *ip;
+  int len;
+
+  if(argstr(0, &target) < 0 || argstr(1, &path) < 0)
+    return -1;
+  len = strlen(target);
+  if(len >= MAXTARGET)
+    return -1;
+
+  begin_op();
+  ip = create(path, T_SYMLINK, 0, 0);
+  if(ip == 0){
+    end_op();
+    return -1;
+  }
+  if(writei(ip, target, 0, len + 1) != len + 1){
+    iunlockput(ip);
+    end_op();
+    return -1;
+  }
+  iunlockput(ip);
+  end_op();
+  return 0;
+}
+
+int
 sys_open(void)
 {
   char *path;
   int fd, omode;
   struct file *f;
   struct inode *ip;
+  int depth;
+  char target[MAXTARGET];
 
   if(argstr(0, &path) < 0 || argint(1, &omode) < 0)
+    return -1;
+  if((omode & O_CREATE) && (omode & O_NOFOLLOW))
     return -1;
 
   begin_op();
@@ -307,7 +346,27 @@ sys_open(void)
       return -1;
     }
     ilock(ip);
-    if(ip->type == T_DIR && omode != O_RDONLY){
+    depth = 0;
+    while(ip->type == T_SYMLINK && !(omode & O_NOFOLLOW)){
+      if(depth++ >= 10){
+        iunlockput(ip);
+        end_op();
+        return -1;
+      }
+      memset(target, 0, MAXTARGET);
+      if(readi(ip, target, 0, MAXTARGET - 1) <= 0){
+        iunlockput(ip);
+        end_op();
+        return -1;
+      }
+      iunlockput(ip);
+      if((ip = namei(target)) == 0){
+        end_op();
+        return -1;
+      }
+      ilock(ip);
+    }
+    if(ip->type == T_DIR && (omode & (O_WRONLY | O_RDWR))){
       iunlockput(ip);
       end_op();
       return -1;

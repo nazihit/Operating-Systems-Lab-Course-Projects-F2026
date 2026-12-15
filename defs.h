@@ -106,6 +106,7 @@ int             pipewrite(struct pipe*, char*, int);
 int             cpuid(void);
 void            exit(void);
 int             fork(void);
+int             get_ancestors(int);
 int             growproc(int);
 int             kill(int);
 struct cpu*     mycpu(void);
@@ -120,6 +121,7 @@ void            userinit(void);
 int             wait(void);
 void            wakeup(void*);
 void            yield(void);
+int waitpid(int);
 
 // swtch.S
 void            swtch(struct context**, struct context*);
@@ -185,6 +187,8 @@ void            switchuvm(struct proc*);
 void            switchkvm(void);
 int             copyout(pde_t*, uint, void*, uint);
 void            clearpteu(pde_t *pgdir, char *uva);
+int protectuvm(pde_t*, uint, uint, int, int);
+int checkwritableuvm(pde_t*, uint, uint, int);
 
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x)/sizeof((x)[0]))
