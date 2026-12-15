@@ -1,24 +1,25 @@
-# Lab 1 · Editing commands and compressing files
+# Lab 1 · Console, shell and file compression
 
 [Operating Systems Laboratory](../) · University of Tehran · Fall 2026
 
-[Assignment](Assignment.pdf) · [Team report](Report.pdf) · [Submission ZIP](Submission.zip)
+[Description · 17 pages](Description.pdf) · [Team report · 35 pages](Report.pdf) · [Submission ZIP](Submission.zip) · [Lab 1 commit](https://github.com/nazihit/Operating-Systems-Lab-Course-Projects-F2026/commit/a22dfc859b68ca993c9f4f28683c101b7e12afcd)
 
-In [stock xv6](../Lab0/), the console hands a completed line to the shell. We changed both sides of that boundary. The driver edits the line while it is being typed. The shell remembers the commands after Enter.
+## What we built
 
-## What changed
+We made it possible to edit a line before pressing Enter and recall the command afterwards. We also wrote a user program that compresses files a block at a time. To understand how xv6 runs these programs, we inspected the boot loader and traced console input in GDB.
 
-| File | Change |
-| --- | --- |
-| [`main.c`](../main.c) | Print the team banner after initializing the console and serial port. |
-| [`console.c`](../console.c) | Track the cursor and selection separately from the end of the input buffer. Inserting or replacing text shifts the remaining characters and redraws the line. |
-| [`sh.c`](../sh.c) | Keep the last ten commands in a circular buffer with increasing event numbers. Expand `!!`, `!2` or a prefix such as `!gre`, then resolve the first word against up to ten aliases. |
-| [`rle.c`](../rle.c) | Encode runs as a character and a decimal count. Keep the pending run across 512-byte reads. The decoder checks each count and writes repeated bytes in chunks. |
-| [`Makefile`](../Makefile) | Include `_rle` in the filesystem image and allow compiler warnings during the x86 build. |
+| Component | Implementation | Report pages |
+| --- | --- | --- |
+| Kernel and boot message | We studied process states, pipes, `fork` and `exec`, inspected the build commands and added a team banner after console and UART initialization in [`main.c`](../Source/main.c). | 2–5 |
+| Line editing | [`console.c`](../Source/console.c) tracks the cursor, a selection and a copy buffer. Replacing text shifts the suffix, checks the available space and redraws the line. | 5–7 |
+| Aliases and history | [`sh.c`](../Source/sh.c) keeps ten aliases and the last ten commands. Event numbers increase even when the history buffer wraps. The shell expands history before looking up an alias. | 7–10 |
+| File compression | [`rle.c`](../Source/rle.c) encodes and decodes runs across 512-byte reads. We added `_rle` to `UPROGS` in the [Makefile](../Source/Makefile) to put it in the xv6 filesystem. | 10–17 |
+| Boot sequence | We examined the boot signature, compared [`bootasm.S`](../Source/bootasm.S) with its disassembly and followed [`bootmain.c`](../Source/bootmain.c) as it loaded the kernel. | 18–24 |
+| Debugging | We used GDB breakpoints, register inspection and backtraces to follow system calls and observe the console buffer as characters arrived. | 25–35 |
 
 ## Try the shell
 
-Run `make qemu-nox` from the [root](../). In a fresh xv6 shell, enter each line separately.
+Run `make -C Source qemu-nox` from the repository root. In a fresh xv6 session, enter each command on its own line.
 
 ```text
 alias greet=echo
@@ -29,20 +30,32 @@ history
 !gre
 ```
 
-The history shows `greet hello` for entries 2 and 3. Both `!2` and `!gre` recall the greeting. Type `alias` on its own to list the current definitions.
+The history lists `greet hello` as both the second and third commands. `!2` recalls it by number and `!gre` recalls the most recent command beginning with `gre`. Type `alias` to list all definitions.
 
-For editing, run `make qemu` and focus the graphical console. Use **Left** and **Right** to move one character, or **Ctrl+Q** and **Ctrl+E** to jump to the start and end. Press **Ctrl+I**, move the cursor and press **Ctrl+I** again to select text. **Ctrl+C** copies the selection and **Ctrl+V** pastes it.
+For selection and highlighting, start `make -C Source qemu` and focus the graphical console.
 
-## Check the round trip
+| Action | Keys |
+| --- | --- |
+| Move within the line | **Left** or **Right** |
+| Jump to the beginning or end | **Ctrl+Q** or **Ctrl+E** |
+| Select a range | Press **Ctrl+I**, move the cursor, then press **Ctrl+I** again |
+| Copy or paste | **Ctrl+C** or **Ctrl+V** |
+| Delete selected text or the previous character | **Backspace** |
+
+## Check the compressor
+
+The encoder keeps the last character and its count between reads, so a run crossing a block boundary stays intact. The decoder reads the character, comma and decimal count in sequence. It writes long runs in small chunks and rejects malformed counts.
 
 ```text
-echo aaaaa > data
-rle encode data
+echo aaaaabcccccccccc > multi
+rle encode multi
 cat encoded.txt
 rle decode encoded.txt
 cat decoded.txt
 ```
 
-The first run is `a,5;`. The newline added by `echo` forms a second run. Decoding prints `aaaaa` followed by that newline. Encoding replaces `encoded.txt` and decoding replaces `decoded.txt`.
+The encoded output starts with `a,5;b,1;c,10;`. The newline from `echo` becomes a fourth run. The last command prints the original line. Each invocation replaces its output file, either `encoded.txt` or `decoded.txt`.
 
-The [sample input](../input.txt) lives on the host. The [submission ZIP](Submission.zip) contains `Makefile.bin` and a nested `xv6-complete.zip` with the build plan, team backup and compiled files. The active build uses the root Makefile.
+The [sample input](../Source/input.txt) lives on the host. The commands above create a file inside xv6. For the version submitted in class, the [ZIP](Submission.zip) includes the team report, the changed files and a nested `xv6-complete.zip` with the full lab build.
+
+[Read the boot guide](../Lab0/) · [Continue to system calls](../Lab2/)

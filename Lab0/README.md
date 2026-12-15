@@ -1,22 +1,35 @@
-# Lab 0 · The x86 starting point
+# Lab 0 · From power-on to the shell
 
 [Operating Systems Laboratory](../) · University of Tehran · Fall 2026
 
-This is a guide to the unmodified [MIT xv6-public tree at `eeb7b41`](https://github.com/mit-pdos/xv6-public/tree/eeb7b415dbcb12cc362d0783e41c3d1f44066b17). The first submitted exercise is [Lab 1](../Lab1/). There is no separate Lab 0 submission.
+This guide introduces the [unmodified MIT x86 kernel](https://github.com/mit-pdos/xv6-public/tree/eeb7b415dbcb12cc362d0783e41c3d1f44066b17) used for both labs. The course materials cover booting and debugging in Lab 1. Lab 0 has no separate submission.
 
-## From boot to the first command
+[Lab 1 description](../Lab1/Description.pdf) · [Team report](../Lab1/Report.pdf) · [Complete source](../Source/)
 
-1. [`main.c`](https://github.com/mit-pdos/xv6-public/blob/eeb7b415dbcb12cc362d0783e41c3d1f44066b17/main.c) initializes the console, memory and devices. It calls `userinit()` in [`proc.c`](https://github.com/mit-pdos/xv6-public/blob/eeb7b415dbcb12cc362d0783e41c3d1f44066b17/proc.c) to create the first user process.
-2. [`initcode.S`](https://github.com/mit-pdos/xv6-public/blob/eeb7b415dbcb12cc362d0783e41c3d1f44066b17/initcode.S) starts [`init`](https://github.com/mit-pdos/xv6-public/blob/eeb7b415dbcb12cc362d0783e41c3d1f44066b17/init.c), which opens the console, forks and runs the shell.
-3. [`sh.c`](https://github.com/mit-pdos/xv6-public/blob/eeb7b415dbcb12cc362d0783e41c3d1f44066b17/sh.c) reads a line and parses it into a command. The input arrives through [`console.c`](https://github.com/mit-pdos/xv6-public/blob/eeb7b415dbcb12cc362d0783e41c3d1f44066b17/console.c), which is where Lab 1 adds editing.
+## Follow the boot sequence
 
-## Inspect the baseline
+| Stage | Where to look | What happens |
+| --- | --- | --- |
+| Boot sector | [`bootasm.S`](../Source/bootasm.S) | The BIOS loads the boot sector at `0x7c00`. The assembly code switches the processor into 32-bit protected mode. |
+| Kernel loading | [`bootmain.c`](../Source/bootmain.c) · [`entry.S`](../Source/entry.S) | The loader reads the ELF header, copies the kernel segments into memory and jumps to the entry point. |
+| First process | [`main.c`](../Source/main.c) · [`proc.c`](../Source/proc.c) | The kernel initializes memory and devices. `userinit()` creates the first user process. The team banner in `main.c` is the first visible Lab 1 change. |
+| First command | [`initcode.S`](../Source/initcode.S) · [`init.c`](../Source/init.c) · [`sh.c`](../Source/sh.c) | The first process runs `init`, which opens the console and starts a shell. The shell displays `$` and waits for a command. |
 
-From a local clone of this fork, use Git to read the original files without switching branches.
+## Inspect the build
+
+Run these commands from the repository root.
 
 ```sh
-git show eeb7b415d:sh.c
-git diff eeb7b415d HEAD -- sh.c console.c main.c
+make -C Source xv6.img fs.img
+wc -c Source/bootblock
+od -An -tx1 -j510 -N2 Source/bootblock
+make -C Source qemu-nox
 ```
 
-Run `make qemu-nox` from the [repository root](../) to boot the course version. The first visible change is the team banner before the shell starts. For the graphical console and its selection highlighting, use `make qemu`.
+The boot block is 512 bytes long. The final two bytes are `55 aa`. Once the shell starts, run `ls` to see the programs installed in `fs.img` by the [Makefile](../Source/Makefile). Exit QEMU with **Ctrl+A**, then **X**.
+
+## Compare the versions
+
+In a Git clone, `git show eeb7b415d:sh.c` prints the original MIT shell. Run `git diff eeb7b415d a22dfc859 -- sh.c console.c main.c` to isolate the first lab’s changes before the directory move.
+
+For the team’s boot-block inspection and disassembly, see pages **18–23** of the [Lab 1 report](../Lab1/Report.pdf). Pages **25–35** follow a GDB session from the BIOS to the kernel. Continue to [Lab 1](../Lab1/) to see how the console and shell share the work of editing a command.
