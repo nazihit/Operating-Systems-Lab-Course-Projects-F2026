@@ -26,6 +26,10 @@ main(void)
   ioapicinit();    // another interrupt controller
   consoleinit();   // console hardware
   uartinit();      // serial port
+  cprintf("\nOS Lab 1 - Group Members:\n");
+  cprintf("Faeze Mohammadi - 810103510\n");
+  cprintf("Zahra Dodangeh - 810103411\n");
+  cprintf("Fateme Nazariyar - 810103539\n\n");
   pinit();         // process table
   tvinit();        // trap vectors
   binit();         // buffer cache

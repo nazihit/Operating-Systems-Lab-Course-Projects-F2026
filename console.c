@@ -126,6 +126,28 @@ panic(char *s)
 //PAGEBREAK: 50
 #define BACKSPACE 0x100
 #define CRTPORT 0x3d4
+
+static int
+cgagetpos(void)
+{
+  int pos;
+
+  outb(CRTPORT, 14);
+  pos = inb(CRTPORT+1) << 8;
+  outb(CRTPORT, 15);
+  pos |= inb(CRTPORT+1);
+
+  return pos;
+}
+
+static void
+cgasetpos(int pos)
+{
+  outb(CRTPORT, 14);
+  outb(CRTPORT+1, pos >> 8);
+  outb(CRTPORT, 15);
+  outb(CRTPORT+1, pos);
+}
 static ushort *crt = (ushort*)P2V(0xb8000);  // CGA memory
 
 static void
@@ -134,10 +156,7 @@ cgaputc(int c)
   int pos;
 
   // Cursor position: col + 80*row.
-  outb(CRTPORT, 14);
-  pos = inb(CRTPORT+1) << 8;
-  outb(CRTPORT, 15);
-  pos |= inb(CRTPORT+1);
+  pos = cgagetpos();
 
   if(c == '\n')
     pos += 80 - pos%80;
@@ -155,10 +174,7 @@ cgaputc(int c)
     memset(crt+pos, 0, sizeof(crt[0])*(24*80 - pos));
   }
 
-  outb(CRTPORT, 14);
-  outb(CRTPORT+1, pos>>8);
-  outb(CRTPORT, 15);
-  outb(CRTPORT+1, pos);
+  cgasetpos(pos);
   crt[pos] = ' ' | 0x0700;
 }
 
@@ -184,46 +200,212 @@ struct {
   uint r;  // Read index
   uint w;  // Write index
   uint e;  // Edit index
+  uint pos;  // Cursor index
+  uint anchor;
+  uint selstart;
+  uint selend;
+  int selecting;
+  int selected;
+  char copy[INPUT_BUF];
+  uint copylen;
 } input;
 
 #define C(x)  ((x)-'@')  // Control-x
+
+static void
+inputmoveto(uint pos)
+{
+  int delta;
+
+  delta = (int)(pos - input.w) - (int)(input.pos - input.w);
+  cgasetpos(cgagetpos() + delta);
+  input.pos = pos;
+}
+
+static void
+inputredraw(void)
+{
+  while(input.pos != input.e){
+    consputc(input.buf[input.pos % INPUT_BUF]);
+    input.pos++;
+  }
+}
+
+static void
+inputhighlight(void)
+{
+  uint i, start, end;
+  int origin;
+
+  origin = cgagetpos() - (int)(input.pos - input.w);
+  if(origin < 0 || origin + (int)(input.e-input.w) > 24*80)
+    return;
+  start = input.selstart - input.w;
+  end = input.selend - input.w;
+  for(i = 0; i < input.e-input.w; i++)
+    crt[origin+i] = (crt[origin+i] & 0xff) |
+      ((input.selected && i >= start && i < end) ? 0x1f00 : 0x0700);
+}
+
+static int
+inputreplace(char *text, uint n)
+{
+  uint start, end, removed, suffix, i, oldend;
+
+  start = input.selected ? input.selstart : input.pos;
+  end = input.selected ? input.selend : input.pos;
+  removed = end - start;
+  if(n > INPUT_BUF - (input.e-input.r-removed))
+    return 0;
+  suffix = input.e - end;
+  oldend = input.e;
+  inputmoveto(start);
+  if(n > removed){
+    for(i = suffix; i != 0; i--)
+      input.buf[(start+n+i-1) % INPUT_BUF] =
+        input.buf[(end+i-1) % INPUT_BUF];
+  } else {
+    for(i = 0; i < suffix; i++)
+      input.buf[(start+n+i) % INPUT_BUF] =
+        input.buf[(end+i) % INPUT_BUF];
+  }
+  for(i = 0; i < n; i++)
+    input.buf[(start+i) % INPUT_BUF] = text[i];
+  input.e = oldend - removed + n;
+  input.selecting = input.selected = 0;
+  inputredraw();
+  if(removed > n){
+    for(i = 0; i < removed-n; i++){
+      consputc(' ');
+      input.pos++;
+    }
+  }
+  inputmoveto(start+n);
+  inputhighlight();
+  return 1;
+}
+
 
 void
 consoleintr(int (*getc)(void))
 {
   int c, doprocdump = 0;
+  uint i;
+  char ch;
 
   acquire(&cons.lock);
   while((c = getc()) >= 0){
+    if(c == 0)
+      continue;
+    if(c == C('I')){
+      if(!input.selecting){
+        input.selected = 0;
+        input.anchor = input.pos;
+        input.selecting = 1;
+      } else {
+        if(input.anchor-input.w < input.pos-input.w){
+          input.selstart = input.anchor;
+          input.selend = input.pos;
+        } else {
+          input.selstart = input.pos;
+          input.selend = input.anchor;
+        }
+        input.selecting = 0;
+        input.selected = input.selstart != input.selend;
+      }
+      inputhighlight();
+      continue;
+    }
+    if(input.selecting && c != 0xE4 && c != 0xE5 &&
+       c != C('Q') && c != C('E'))
+      continue;
+    if(input.selected && (c == 0xE4 || c == 0xE5 ||
+       c == C('Q') || c == C('E'))){
+      input.selected = 0;
+      inputhighlight();
+    }
+    switch(c){
+    case 0xE4:  // Left arrow
+      if(input.pos != input.w)
+        inputmoveto(input.pos - 1);
+      continue;
+
+    case 0xE5:  // Right arrow
+      if(input.pos != input.e)
+        inputmoveto(input.pos + 1);
+      continue;
+
+    case C('Q'):  // Start of input
+      inputmoveto(input.w);
+      continue;
+
+    case C('E'):  // End of input
+      inputmoveto(input.e);
+      continue;
+    }
+
+    c = (c == '\r') ? '\n' : c;
     switch(c){
     case C('P'):  // Process listing.
       // procdump() locks cons.lock indirectly; invoke later
       doprocdump = 1;
       break;
     case C('U'):  // Kill line.
+      input.selected = 0;
+      inputhighlight();
+      inputmoveto(input.e);
       while(input.e != input.w &&
             input.buf[(input.e-1) % INPUT_BUF] != '\n'){
         input.e--;
+        input.pos--;
         consputc(BACKSPACE);
       }
       break;
     case C('H'): case '\x7f':  // Backspace
-      if(input.e != input.w){
-        input.e--;
-        consputc(BACKSPACE);
+      if(input.selected)
+        inputreplace(0, 0);
+      else if(input.pos != input.w){
+        input.selstart = input.pos - 1;
+        input.selend = input.pos;
+        input.selected = 1;
+        inputreplace(0, 0);
       }
       break;
+    case C('C'):
+      if(input.selected){
+        input.copylen = input.selend - input.selstart;
+        for(i = 0; i < input.copylen; i++)
+          input.copy[i] = input.buf[(input.selstart+i) % INPUT_BUF];
+      }
+      break;
+    case C('V'):
+      if(input.copylen != 0)
+        inputreplace(input.copy, input.copylen);
+      break;
     default:
-      if(c != 0 && input.e-input.r < INPUT_BUF){
-        c = (c == '\r') ? '\n' : c;
-        input.buf[input.e++ % INPUT_BUF] = c;
-        consputc(c);
-        if(c == '\n' || c == C('D') || input.e == input.r+INPUT_BUF){
+      if(c == '\n' || c == C('D')){
+        if(input.e-input.r < INPUT_BUF){
+          input.selected = 0;
+          inputhighlight();
+          inputmoveto(input.e);
+          input.buf[input.e++ % INPUT_BUF] = c;
+          consputc(c);
+          input.pos = input.e;
           input.w = input.e;
           wakeup(&input.r);
         }
+      } else {
+        ch = c;
+        inputreplace(&ch, 1);
       }
       break;
+    }
+    if(input.e-input.r == INPUT_BUF && input.w != input.e){
+      input.selected = 0;
+      inputhighlight();
+      inputmoveto(input.e);
+      input.w = input.e;
+      wakeup(&input.r);
     }
   }
   release(&cons.lock);
