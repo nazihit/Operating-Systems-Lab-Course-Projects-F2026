@@ -6,6 +6,23 @@ We extended [MIT’s x86 version of xv6](https://github.com/mit-pdos/xv6-public)
 
 **[Browse the complete source](Source/)** · [Build instructions](#run-xv6) · [Original xv6 notes](Source/README) · [License](LICENSE)
 
+## One command, two labs
+
+An alias created in the [Lab 1 shell](Source/sh.c) launches [arith_test](Source/arith_test.c). The program passes two arguments through an [x86 assembly stub](Source/usys.S) to the [Lab 2 kernel handler](Source/sysproc.c), which computes `(a + b) × (a − b)`.
+
+```text
+$ alias calc=arith_test
+$ calc
+Calc: (5+3)*(5-3) = 16
+a=5 b=3 -> 16 (ok)
+Calc: (0+4)*(0-4) = -16
+a=0 b=4 -> -16 (ok)
+Calc: (-2+5)*(-2-5) = -21
+a=-2 b=5 -> -21 (ok)
+```
+
+This session ran on QEMU. Type `!!` to repeat `calc` from history. The combined kernel also passed the [xv6 usertests suite](Source/usertests.c).
+
 ## Labs
 
 | Guide | What we did | Course materials |
@@ -24,15 +41,9 @@ On Linux, use Make, GCC and binutils with 32-bit x86 support, Perl and QEMU for 
 make -C Source qemu-nox
 ```
 
-At the xv6 `$` prompt, try both labs together.
+At the xv6 prompt, try the commands above or run [symlink_test](Source/symlink_test.c). The test follows a chain of links, rejects a loop and checks that deleting a link keeps the target intact. The [Lab 2 guide](Lab2/#run-the-tests) describes all six test programs.
 
-```text
-alias calc=arith_test
-calc
-!!
-```
-
-The Lab 1 shell resolves `calc` and repeats it with `!!`. Each run invokes the Lab 2 arithmetic call and prints `16`, `-16` and `-21` with `(ok)`. To quit QEMU, press **Ctrl+A**, release both keys, then press **X**.
+To quit QEMU, press **Ctrl+A**, release both keys, then press **X**.
 
 For the graphical console, run `make -C Source qemu`. To build the two disk images without starting QEMU, run `make -C Source xv6.img fs.img`.
 
