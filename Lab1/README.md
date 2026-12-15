@@ -2,7 +2,7 @@
 
 [Operating Systems Laboratory](../) · University of Tehran · Fall 2026
 
-[Description · 17 pages](Description.pdf) · [Team report · 35 pages](Report.pdf) · [Submission ZIP](Submission.zip) · [Lab 1 commit](https://github.com/nazihit/Operating-Systems-Lab-Course-Projects-F2026/commit/a22dfc859b68ca993c9f4f28683c101b7e12afcd)
+[Description · 17 pages](Description.pdf) · [Team report · 35 pages](Report.pdf) · [Lab 1 commit](https://github.com/nazihit/Operating-Systems-Lab-Course-Projects-F2026/commit/a22dfc859b68ca993c9f4f28683c101b7e12afcd)
 
 ## What we built
 
@@ -56,6 +56,6 @@ cat decoded.txt
 
 The encoded output starts with `a,5;b,1;c,10;`. The newline from `echo` becomes a fourth run. The last command prints the original line. Each invocation replaces its output file, either `encoded.txt` or `decoded.txt`.
 
-The [sample input](../Source/input.txt) lives on the host. The commands above create a file inside xv6. For the version submitted in class, the [ZIP](Submission.zip) includes the team report, the changed files and a nested `xv6-complete.zip` with the full lab build.
+The [sample input](../Source/input.txt) lives on the host. The commands above create a file inside xv6.
 
 [Read the boot guide](../Lab0/) · [Continue to system calls](../Lab2/)

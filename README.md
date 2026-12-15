@@ -11,10 +11,10 @@ We extended [MIT’s x86 version of xv6](https://github.com/mit-pdos/xv6-public)
 | Guide | What we did | Course materials |
 | --- | --- | --- |
 | [Lab 0 · Starting point](Lab0/) | Trace the boot sequence from the first disk sector to the shell. | [Original MIT tree](https://github.com/mit-pdos/xv6-public/tree/eeb7b415dbcb12cc362d0783e41c3d1f44066b17) |
-| [Lab 1 · Console, shell and compression](Lab1/) | Edit and replay commands, implement run-length encoding and inspect the kernel with GDB. | [Description](Lab1/Description.pdf) · [Report](Lab1/Report.pdf) · [ZIP](Lab1/Submission.zip) |
-| [Lab 2 · System calls](Lab2/) | Pass arguments in registers, change page permissions, wait for a child, follow symbolic links and trace process ancestry. | [Description](Lab2/Description.pdf) · [Report](Lab2/Report.pdf) · [ZIP](Lab2/Submission.zip) |
+| [Lab 1 · Console, shell and compression](Lab1/) | Edit and replay commands, implement run-length encoding and inspect the kernel with GDB. | [Description](Lab1/Description.pdf) · [Report](Lab1/Report.pdf) |
+| [Lab 2 · System calls](Lab2/) | Pass arguments in registers, change page permissions, wait for a child, follow symbolic links and trace process ancestry. | [Description](Lab2/Description.pdf) · [Report](Lab2/Report.pdf) |
 
-Each guide lists the report pages for the code it discusses. The two submissions include the original build files, with embedded Git directories removed.
+Each guide lists the report pages for the code it discusses.
 
 ## Run xv6
 

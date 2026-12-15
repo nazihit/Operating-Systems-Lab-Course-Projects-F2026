@@ -2,7 +2,7 @@
 
 [Operating Systems Laboratory](../) · University of Tehran · Fall 2026
 
-[Description · 18 pages](Description.pdf) · [Team report · 47 pages](Report.pdf) · [Submission ZIP](Submission.zip) · [Lab 2 commit](https://github.com/nazihit/Operating-Systems-Lab-Course-Projects-F2026/commit/666b158725c8244a7b71da58e35de254f9854fc0)
+[Description · 18 pages](Description.pdf) · [Team report · 47 pages](Report.pdf) · [Lab 2 commit](https://github.com/nazihit/Operating-Systems-Lab-Course-Projects-F2026/commit/666b158725c8244a7b71da58e35de254f9854fc0)
 
 ## From a user program to the kernel
 
